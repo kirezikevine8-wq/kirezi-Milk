@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Milk Collection App</string>
-    <string name="title_activity_main">Milk Collection App</string>
-    <string name="package_name">com.milk.collectionapp</string>
-    <string name="custom_url_scheme">com.milk.collectionapp</string>
-</resources>

@@ -1,47 +1,15 @@
 // .env variables required:
-// FDI_SMS_USERNAME, FDI_SMS_PASSWORD, FDI_SMS_SENDER_ID
-// Optional (for Twilio):
-// TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE
+// AFRICASTALKING_API_KEY
+// AFRICASTALKING_USERNAME
 
-import axios from "axios";
-import twilio from "twilio";
-// If you see type errors for axios, run: npm install --save-dev @types/axios
+import Africastalking from "africastalking";
 
 export default class SmsService {
-  private static AUTH_URL = "https://messaging.fdibiz.com/api/v1/auth/";
-  private static SMS_URL = "https://messaging.fdibiz.com/api/v1/mt/single";
-  private static tokenCache: { token: string; expiresAt: number } | null = null;
 
-  private static async getAuthToken() {
-    try {
-      if (
-        this.tokenCache &&
-        this.tokenCache.expiresAt > Date.now() + 60000
-      ) {
-        return this.tokenCache.token;
-      }
-
-      const response = await axios.post(this.AUTH_URL, {
-        api_username: process.env.FDI_SMS_USERNAME,
-        api_password: process.env.FDI_SMS_PASSWORD
-      });
-
-      const data = response.data as any;
-
-      if (data?.access_token) {
-        this.tokenCache = {
-          token: data.access_token,
-          expiresAt: new Date(data.expires_at).getTime()
-        };
-        return data.access_token;
-      }
-
-      throw new Error("Failed to get authentication token");
-    } catch (error) {
-      console.error("Authentication error:", error);
-      throw new Error("Failed to authenticate with FDI SMS API");
-    }
-  }
+  static africastalkingClient = Africastalking({
+    apiKey: process.env.AFRICASTALKING_API_KEY || "",
+    username: process.env.AFRICASTALKING_USERNAME || ""
+  });
 
   static async sendSms(phoneNumber: string, message: string) {
     try {
@@ -75,64 +43,24 @@ export default class SmsService {
       console.log("Message:", message);
 
       // ==============================
-      // ✅ USE TWILIO IF CONFIGURED
+      // ✅ USE AFRICA'S TALKING LIVE SMS
       // ==============================
-      if (
-        process.env.TWILIO_ACCOUNT_SID &&
-        process.env.TWILIO_AUTH_TOKEN &&
-        process.env.TWILIO_PHONE
-      ) {
-        console.log("Using Twilio SMS...");
+      console.log("Using Africa's Talking SMS...");
 
-        const client = twilio(
-          process.env.TWILIO_ACCOUNT_SID,
-          process.env.TWILIO_AUTH_TOKEN
-        );
+      const sms = this.africastalkingClient.SMS;
 
-        const sms = await client.messages.create({
-          body: message,
-          from: process.env.TWILIO_PHONE,
-          to: fullPhoneNumber
-        });
+      const response = await sms.send({
+        to: [fullPhoneNumber],
+        message
+      });
 
-        console.log("Twilio SMS sent:", sms.sid);
-        return sms;
-      }
-
-      // ==============================
-      // 🔴 FALLBACK TO FDI
-      // ==============================
-      console.log("Using FDI SMS...");
-
-      const token = await this.getAuthToken();
-
-      const msgRef = `MSG-${Date.now()}`;
-
-      const payload = {
-        msisdn: fullPhoneNumber.replace("+", ""),
-        message: message,
-        msgRef: msgRef,
-        source_addr: process.env.FDI_SMS_SENDER_ID
-      };
-
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      };
-
-      const response = await axios.post(
-        this.SMS_URL,
-        payload,
-        { headers, timeout: 10000 }
-      );
-
-      console.log("FDI SMS sent successfully");
-      return response.data;
+      console.log("Africa's Talking SMS sent successfully:", response);
+      return response;
 
     } catch (err: any) {
-      console.error("Error sending SMS:", err?.response?.data || err);
+      console.error("Error sending SMS:", err);
       throw new Error(
-        `Failed to send SMS: ${err?.response?.data?.message || err.message}`
+        `Failed to send SMS: ${err?.message || err}`
       );
     }
   }
@@ -174,7 +102,7 @@ export function formatBulkPaymentNotificationKinyarwanda(
   amount: number,
   period: string
 ) {
-  return `Murakoze ${farmerName}! Amafaranga yawe  ${amount.toLocaleString()} RWF ya ${period} yishyuwe. Murakoze!`;
+  return `Murakoze ${farmerName}! Amafaranga yawe ${amount.toLocaleString()} RWF ya ${period} yishyuwe. Murakoze!`;
 }
 
 // English fallback templates
